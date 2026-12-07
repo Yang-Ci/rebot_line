@@ -5,7 +5,7 @@ description: 执行 reBot Line 滑台联动抓放。根据顶部视觉和 C3 反
 
 # 滑台联动抓放
 
-在 `/home/seeed/reBot_line` 使用 `robot/.venv/bin/python`。固定底座工作走 [普通腕部抓放](../rebot-pick-and-place/SKILL.md)。
+在仓库根目录使用 `robot/.venv/bin/python`。固定底座工作走 [普通腕部抓放](../rebot-pick-and-place/SKILL.md)。
 
 1. 读取当前桥接 `state.json`、站点配置和顶部标定。确认 C3 原点版本、设备、READY 和实际停稳。用顶部相机新帧确认目标和空盒位置，检查计划经过的导轨、线缆和作业区。
 2. 物体留在现场指定位置。用已验收的物体与滑台 X 参考算两处停靠点。新增长行程先空载走查，与已验证的带物过渡姿态一起核对通行区。`max_move_mm: null` 使用站点软行程与 C3 的脉冲预算，搬运还使用站点的带物通行区。

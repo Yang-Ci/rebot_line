@@ -8,7 +8,7 @@
 
 ## 查看生效配置与离线回放
 
-从 `/home/seeed/reBot_line` 使用 `robot/.venv/bin/python`。以下入口只读文件，不采实时相机、不连接 CAN 或串口：
+在仓库根目录使用 `robot/.venv/bin/python`。以下入口只读文件，不采实时相机、不连接 CAN 或串口：
 
 ```bash
 robot/.venv/bin/python robot/scripts/wrist_task.py \
@@ -21,7 +21,8 @@ robot/.venv/bin/python robot/scripts/wrist_task.py \
 
 ```bash
 YOLO_OFFLINE=true OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
 robot/.venv/bin/python robot/scripts/wrist_task.py \
   --profile robot/configs/tasks/soft_banana_inside_box.yaml \
   --replay work/banana-right5-boxclear.uf3ii6ai/capture/wrist-scene.npz \
@@ -61,7 +62,8 @@ robot/.venv/bin/python robot/scripts/wrist_task.py \
 
 ```bash
 YOLO_OFFLINE=true OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
 robot/.venv/bin/python robot/scripts/ready_session.py \
   --task-profile robot/configs/tasks/soft_banana_inside_box.yaml \
   --live --pick-place --execute-once --record-dir work/soft-banana-live/capture

@@ -2,9 +2,9 @@
 
 ## 运行环境和源码
 
-已适配的 LeRobot 源码从 `/home/seeed/rebot_lerobot/lerobot` 复制到仓库 `sdk/lerobot/`，原提交、许可证和逐文件哈希见 `REBOT_LINE_IMPORT.json`；原目录未修改。原始源码保持不变，新增桥接在 `sdk/lerobot/rebot_line/`。
+已适配的 LeRobot 源码从现场机原目录 `/home/seeed/rebot_lerobot/lerobot` 复制到仓库 `sdk/lerobot/`，原提交、许可证和逐文件哈希见 `REBOT_LINE_IMPORT.json`；原目录未修改。原始源码保持不变，新增桥接在 `sdk/lerobot/rebot_line/`。
 
-LeRobot需要Python3.12，现有机器人主环境为3.10。录制器继续使用 `robot/.venv/bin/python`；配置 `robot/configs/teaching/rebot_102_leader.yaml` 选择独立3.12解释器和本地SDK reader。当前指向本机已有的 `miniforge3/envs/lerobot`，不在机器人环境安装整套LeRobot或替换电机依赖。迁移说明见 [`sdk/lerobot/MIGRATION.md`](../../../../sdk/lerobot/MIGRATION.md)。
+LeRobot需要Python3.12，现有机器人主环境为3.10。录制器继续使用 `robot/.venv/bin/python`；配置 `robot/configs/teaching/rebot_102_leader.yaml` 选择独立3.12解释器和本地SDK reader。该解释器按机器区分：本机 `sdk/lerobot/.venv/bin/python`（已提交的默认值，相对仓库根解析），现场机 `/home/seeed/miniforge3/envs/lerobot/bin/python`；换机器时改配置里的这一行，不在机器人环境安装整套LeRobot或替换电机依赖。迁移说明见 [`sdk/lerobot/MIGRATION.md`](../../../../sdk/lerobot/MIGRATION.md)。
 
 ## 每次会话的双臂零位校准
 
@@ -31,7 +31,8 @@ LeRobot需要Python3.12，现有机器人主环境为3.10。录制器继续使�
 `--leader-port` 指定已核对的reBot 102 UART设备；不是C3的串口。原始FashionStar IDs、方向、夹爪倍率和角度展开直接复用迁入SDK。先用无设备的描述命令核对来源：
 
 ```bash
-/home/seeed/miniforge3/envs/lerobot/bin/python   sdk/lerobot/rebot_line/leader_reader.py --describe
+# 3.12 解释器按机器区分（见上文）；下面是本机默认值
+sdk/lerobot/.venv/bin/python sdk/lerobot/rebot_line/leader_reader.py --describe
 ```
 
 正式录制在原命令上增加：

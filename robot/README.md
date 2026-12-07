@@ -1,5 +1,7 @@
 # reBot Line 机器人软件
 
+> 命令约定：下文命令都在仓库根目录执行（`cd "$(git rev-parse --show-toplevel)"`），路径写相对仓库根的形式，不写机器绝对路径。`WRC_ROOT` 是运动保护源码目录，默认 `$HOME/wrc`（本机 `/home/robot/wrc`，现场机 `/home/seeed/wrc`），位置不同时用 `WRC_ROOT=...` 覆盖。`PYTHONPATH` 显式给出 `robot/src`、SDK 与 WRC 的 `src`，不依赖 `.venv` 里 editable 安装固定下来的绝对路径。
+
 Codex 新对话的项目入口位于 [AGENTS.md](../AGENTS.md)。固定滑台的腕部抓放使用 [rebot-pick-and-place](../.agents/skills/rebot-pick-and-place/SKILL.md)，带滑台停靠和转运的抓放使用 [rebot-slide-pick-and-place](../.agents/skills/rebot-slide-pick-and-place/SKILL.md)。
 
 记录手扶或leader示教、复用已有抓法时，使用 [rebot-grasp-teaching](../.agents/skills/rebot-grasp-teaching/SKILL.md)。`scripts/commissioning/record_grasp_demonstration.py` 只读D405/follower七轴，可加 `--leader-port` 从迁入SDK读取主臂，或加 `--leader-events` 尾读外部遥操作事件，二者互斥。`scripts/commissioning/analyze_grasp_demonstration.py` 使用follower实际反馈做离线关键帧/盖面分析，`commissioning.extract_grasp_template` 导出独立物体相对模板并保留来源。已适配LeRobot源码在 [`sdk/lerobot`](../sdk/lerobot/MIGRATION.md)，独立Python3.12环境由 `configs/teaching/rebot_102_leader.yaml` 指定；原SDK运动入口尚未接入本地CAN/WRC/回零保护，不直接作为现场跟随入口。Skill保留历史经验与基线快照，详细采集契约见Skill引用。
@@ -32,7 +34,7 @@ Codex 新对话的项目入口位于 [AGENTS.md](../AGENTS.md)。固定滑台的
 安装 Python 包及 Ultralytics CLIP 分词器。若当前环境已经安装该分词器，可跳过第二条命令。
 
 ```bash
-cd /home/seeed/reBot_line/robot
+cd "$(git rev-parse --show-toplevel)/robot"
 python -m pip install -e .
 python -m pip install 'clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40'
 ```
@@ -41,7 +43,7 @@ python -m pip install 'clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84
 
 ```bash
 rebot-line-detect /绝对路径/彩色图像.jpg \
-  --config /home/seeed/reBot_line/robot/configs/skills/wrist_pick_and_place.yaml \
+  --config configs/skills/wrist_pick_and_place.yaml \
   --mask-dir /tmp/rebot-line-masks
 ```
 
@@ -151,15 +153,48 @@ YOLO_OFFLINE=true robot/.venv/bin/python -m rebot_line_robot.perception.top_scen
 
 `rebot-line-mcp` 使用 MCP stdio，并复用 `rebot-line-observe` 的配置和定位逻辑。`wrist_status` 返回当前来源、检测类别以及实时相机的连接状态。`wrist_observe` 可按标签过滤，返回目标坐标与同帧 JPEG。将 `include_image` 设为 `false` 可只返回定位数据。`bbox_xyxy` 使用原始图像尺寸，缩小的预览会单独标注尺寸。
 
-本机使用以下命令注册实时 D405 服务。项目环境需要 `mcp`、`realsense`、`can` 和 `kinematics`，以及离线识别所用的模型和分词器。
+在仓库根目录注册实时 D405 服务。项目环境需要 `mcp`、`realsense`、`can` 和 `kinematics`，以及离线识别所用的模型和分词器。
 
 ```bash
-codex mcp add rebot-line --env YOLO_OFFLINE=true -- \
-  /home/seeed/reBot_line/robot/.venv/bin/rebot-line-mcp --live \
-  --config /home/seeed/reBot_line/robot/configs/skills/wrist_pick_and_place.yaml \
-  --camera-profile /home/seeed/reBot_line/robot/configs/cameras/d405.yaml \
-  --arm-profile /home/seeed/reBot_line/robot/configs/arm_rs.yaml
+repo="$(git rev-parse --show-toplevel)"
+wrc="${WRC_ROOT:-$HOME/wrc}"
+codex mcp add rebot-line \
+  --env YOLO_OFFLINE=true \
+  --env "PYTHONPATH=$repo/robot/src:$repo/sdk/reBotArm_control_py:$wrc/src" -- \
+  "$repo/robot/.venv/bin/python" -m rebot_line_robot.mcp_server --live \
+  --config "$repo/robot/configs/skills/wrist_pick_and_place.yaml" \
+  --camera-profile "$repo/robot/configs/cameras/d405.yaml" \
+  --arm-profile "$repo/robot/configs/arm_rs.yaml"
 ```
+
+上面用 `python -m rebot_line_robot.mcp_server` 而不是 `robot/.venv/bin/rebot-line-mcp`，以避免 venv 入口脚本写死的解释器绝对路径。`codex mcp add` 会把展开后的绝对路径存进 `~/.codex/config.toml`，所以两台机器各自注册一次，文档里不写死机器路径。
+
+DSH 在 profile 的 `cordis.patch.yml` 里配置 `mcp-manager` 的 `servers.rebot-line`，字段与上面的命令一一对应；重启 DSH 后工具以 `mcp__rebot-line__*` 出现：
+
+```yaml
+- id: mcp-manager
+  config:
+    servers:
+      rebot-line:
+        transport: stdio
+        command: /path/to/repo/robot/.venv/bin/python
+        args:
+          - -m
+          - rebot_line_robot.mcp_server
+          - --live
+          - --config
+          - robot/configs/skills/wrist_pick_and_place.yaml
+          - --camera-profile
+          - robot/configs/cameras/d405.yaml
+          - --arm-profile
+          - robot/configs/arm_rs.yaml
+        cwd: /path/to/repo
+        env:
+          YOLO_OFFLINE: "true"
+          PYTHONPATH: robot/src:sdk/reBotArm_control_py:/path/to/wrc/src
+```
+
+`cwd` 指向仓库根目录，`args` 和 `env.PYTHONPATH` 里的相对路径都按它解析；只有 profile 里的 `cwd`、解释器和 WRC 位置是机器相关项（WRC 不在仓库内，按机器取 `$HOME/wrc`）。
 
 离线验证时可以独立启动服务，将 `--live` 换成 `--replay /绝对路径/frame.npz`。回放结果的 `source` 是 `rgbd_replay`。已启动的 Codex 会话需要由宿主重新加载工具配置后才能发现新增服务。
 
@@ -188,13 +223,14 @@ codex mcp add rebot-line --env YOLO_OFFLINE=true -- \
 在静止抓拍时同时指定 `--arm-profile` 和 `--save-frame`，通过静止校验的关节姿态会随 RGB-D 帧保存。下面的入口只读取录制、模型和配置，并生成一份 JSON 预检报告。
 
 ```bash
-YOLO_OFFLINE=true PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+YOLO_OFFLINE=true PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
   robot/.venv/bin/python -m rebot_line_robot.commissioning.pick_place_replay \
   --replay /绝对路径/wrist-scene.npz \
   --config robot/configs/skills/wrist_pick_and_place.yaml \
   --camera-profile robot/configs/cameras/d405.yaml \
   --arm-profile robot/configs/arm_rs.yaml \
-  --wrc-config /home/seeed/wrc/configs/demo.yaml \
+  --wrc-config "$WRC_ROOT/configs/demo.yaml" \
   --output /tmp/pick-place-preflight.json
 ```
 
@@ -233,10 +269,11 @@ YOLO_OFFLINE=true PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/hom
 在已确认现场可运行时启动下列会话。六轴控制进程独占 CAN，视觉进程在准备位采集一帧同步 RGB-D，使用与回放相同的预检。未通过时不启动抓取，回零后仍执行空夹爪归零。
 
 ```bash
-YOLO_OFFLINE=true PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+YOLO_OFFLINE=true PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
   robot/.venv/bin/python robot/scripts/ready_session.py --live --pick-place \
   --target 'yellow banana' \
-  --arm-config robot/configs/arm_rs.yaml --wrc-config /home/seeed/wrc/configs/demo.yaml \
+  --arm-config robot/configs/arm_rs.yaml --wrc-config "$WRC_ROOT/configs/demo.yaml" \
   --lift-config robot/configs/skills/wrist_pick_and_place.yaml --camera-profile robot/configs/cameras/d405.yaml \
   --record-dir /绝对路径/本次新记录目录
 ```
@@ -336,16 +373,17 @@ robot/.venv/bin/python -m rebot_line_robot.commissioning.extract_grasp_template 
 
 短抬升真机会话通过 `robot/scripts/commissioning/short_lift.py` 启动，使用与正式抓放相同的 `--live`、`--arm-config`、`--wrc-config`、`--lift-config` 和 `--camera-profile` 参数。同一脚本提供 `--socket 路径 --command` 命令入口。到准备位后，`lift-once` 启动独立进程采图、推理和规划，六轴控制进程继续独占 CAN。现场确认香蕉已放回桌面后，在状态 `lift_await_support` 下发送 `confirm-support`，才会张开夹爪并开始回零。完成后需看到 `home_confirmed` 和 `released`。若带物或反馈状态不明时触发停止，保留控制会话并等待现场处置。
 
-本机从独立克隆的 SDK 目录加载运动学模块。在 `codex mcp add` 的 `--` 之前加入 `--env PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py` 即可启用 SDK 导入。
+本机从独立克隆的 SDK 目录加载运动学模块。在 `codex mcp add` 的 `--` 之前加入 `--env "PYTHONPATH=$repo/robot/src:$repo/sdk/reBotArm_control_py:$wrc/src"`（`repo`、`wrc` 见上文注册命令）即可启用 SDK 导入。
 
 ## 准备位路径预检
 
 从项目根目录运行以下命令。它读取两组真实 CAN 关节位置，随后在本地用 WRC 的参考工作空间和护栏检查准备位路径。`reference_path_passed` 表示参考离线预检通过。
 
 ```bash
-PYTHONPATH=/home/seeed/wrc/src robot/.venv/bin/python robot/scripts/commissioning/preview_ready_pose.py \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+PYTHONPATH="$WRC_ROOT/src" robot/.venv/bin/python robot/scripts/commissioning/preview_ready_pose.py \
   --arm-config robot/configs/arm_rs.yaml \
-  --wrc-config /home/seeed/wrc/configs/demo.yaml
+  --wrc-config "$WRC_ROOT/configs/demo.yaml"
 ```
 
 准备位保存在 `robot/configs/arm_rs.yaml`。真机执行器需要接管当前姿态、检查发送的轨迹点，并在反馈确认到位后保持姿态。
@@ -355,9 +393,10 @@ PYTHONPATH=/home/seeed/wrc/src robot/.venv/bin/python robot/scripts/commissionin
 真机轨迹控制参考 SDK 的 `example/8_arm_traj_control.py`。运动入口采用 `RebotArm`、`RebotArmEndPose` 和 `move_to_traj()` 的米、弧度、秒参数约定。使用下面的预检可查看这个示例生成的笛卡尔路径及其参考检查结果。程序只捕获关节目标，现场 CAN 用于读取起始角度。
 
 ```bash
-PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
   robot/.venv/bin/python robot/scripts/commissioning/preview_ready_pose.py --sdk-example \
-  --arm-config robot/configs/arm_rs.yaml --wrc-config /home/seeed/wrc/configs/demo.yaml
+  --arm-config robot/configs/arm_rs.yaml --wrc-config "$WRC_ROOT/configs/demo.yaml"
 ```
 
 在命令末尾加入 `--stage-sdk-motion --simulate-execution` 可把 SDK 重复的起点拆成一段独立的原地保持，再检查所有运动点并演练控制循环。此模式保持原有工具轨迹和关节限位，返回独立保持时间、运动点数和模拟到位状态。
@@ -379,9 +418,10 @@ CAN 诊断从 SDK 的硬件配置读取机械臂关节组，通过 MotorBridge �
 `ready_session.py` 默认用实机反馈重新预检 SDK 准备位轨迹，并打印名义重力补偿。这个默认入口只读 CAN。
 
 ```bash
-PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
   robot/.venv/bin/python robot/scripts/ready_session.py \
-  --arm-config robot/configs/arm_rs.yaml --wrc-config /home/seeed/wrc/configs/demo.yaml
+  --arm-config robot/configs/arm_rs.yaml --wrc-config "$WRC_ROOT/configs/demo.yaml"
 ```
 
 现场验收可加 `--live` 进入六轴静态保持。服务公布一个仅本机用户可访问的控制套接字。用同一脚本的 `--socket 路径 --command status` 查询状态。保持期间，控制器以已经下发的保持目标为起点重新生成并检查 SDK 轨迹。关节反馈用于校验偏差。看到 `holding_start` 后，`move-ready` 才会提交准备位轨迹。`stop` 停止推进并持续保持最后的目标。

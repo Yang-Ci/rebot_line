@@ -5,7 +5,7 @@ description: "采集和分析 reBot 手扶或 leader 臂示教，配对 leader �
 
 # 示教优化抓取
 
-在 `/home/seeed/reBot_line` 工作，机器人入口使用 `robot/.venv/bin/python`。迁入的LeRobot保留独立Python3.12运行环境，配置和命令见采集契约。优化前先读[现有经验与证据](references/memory.md)，将基线与新候选分开保存。录制和离线优化的授权不等于重放或运动授权。
+在仓库根目录工作，机器人入口使用 `robot/.venv/bin/python`。迁入的LeRobot保留独立Python3.12运行环境，配置和命令见采集契约。优化前先读[现有经验与证据](references/memory.md)，将基线与新候选分开保存。录制和离线优化的授权不等于重放或运动授权。
 
 ## 每次现场调用的前置条件：双臂重新零位校准
 
@@ -23,12 +23,14 @@ description: "采集和分析 reBot 手扶或 leader 臂示教，配对 leader �
 
 ## 录制并检查质量
 
-确认本次双臂零位校准记录已通过，再核对现场拖动方式、承托状态及控制进程/相机占用，沿用本次已明确的授权。通过持续进程会话运行，记下实际目录和 PID：
+确认本次双臂零位校准记录已通过，再核对现场拖动方式、承托状态及控制进程/相机占用，沿用本次已明确的授权。用能持续运行的后台会话执行（Codex 用持续进程会话，DSH 用后台任务），记下实际目录和 PID：
 
 ```bash
-cd /home/seeed/reBot_line
+cd "$(git rev-parse --show-toplevel)"
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+mkdir -p work
 run_dir="$(mktemp -d work/grasp-teach.XXXXXX)"
-PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
   robot/.venv/bin/python robot/scripts/commissioning/record_grasp_demonstration.py \
   --record-dir "$run_dir/capture" --max-seconds 1800 \
   > "$run_dir/recorder.stdout" 2> "$run_dir/recorder.stderr"

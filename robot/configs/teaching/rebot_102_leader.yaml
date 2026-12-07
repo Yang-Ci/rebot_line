@@ -1,6 +1,9 @@
 # Original reBot 102 mapping lives in the migrated SDK, not duplicated here.
 version: 1
-python: /home/seeed/miniforge3/envs/lerobot/bin/python
+# LeRobot 3.12 interpreter, per machine; a relative value resolves against the repo root.
+#   this machine: sdk/lerobot/.venv/bin/python
+#   site machine: /home/seeed/miniforge3/envs/lerobot/bin/python
+python: sdk/lerobot/.venv/bin/python
 reader: ../../../sdk/lerobot/rebot_line/leader_reader.py
 max_age_s: 0.15
 fps: 20

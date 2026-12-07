@@ -15,7 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--ops", type=Path, default=root / ".build/ui-preview")
 parser.add_argument("--output", type=Path, default=root / "previews")
 parser.add_argument("--font", type=Path, default=Path(
-    "/home/seeed/Arduino/libraries/Seeed_GFX2/src/font/Font_GLCD.h"))
+    "~/Arduino/libraries/Seeed_GFX2/src/font/Font_GLCD.h").expanduser())
 args = parser.parse_args()
 data = args.font.read_text().split("glcd_font[] PROGMEM = {", 1)[1].split("};", 1)[0]
 data = re.sub(r"//[^\n]*", "", data)

@@ -4,7 +4,7 @@
 
 ## 原始示教与当前模板
 
-- `/home/seeed/reBot_line/work/cola-drag-teach.OPLJAT67/`：约 171 秒，2556 帧视频，2736 组完整七轴样本，录制过程只读。`color.mp4`、`d405.db3`、`joint-sweeps.jsonl`、`can-raw.jsonl` 和 `keyframes/` 均保留。
+- `work/cola-drag-teach.OPLJAT67/`（现场机记录）：约 171 秒，2556 帧视频，2736 组完整七轴样本，录制过程只读。`color.mp4`、`d405.db3`、`joint-sweeps.jsonl`、`can-raw.jsonl` 和 `keyframes/` 均保留。
 - 人工核对关键帧 `frame-002232`，约 149.94 秒。`grasp-reference.json` 记录软件时间插值、名义 URDF、盖面及七轴来源。
 - `robot/configs/grasp_templates/upright_can_upper_side.yaml` 保存物体相对抓取：原点为盖面中心，Z 为盖面向上法向，X 为朝向物体的径向投影。工具 XY 平面相对盖面约 13.85°，原参考接触在盖下约 25.82 mm。
 - 示教澄清了从侧面略向下接近；当前使用工具 XY 平面，早期 YZ/向下进给理解不符合示教。新场景重算相对姿态，不重放固定关节。

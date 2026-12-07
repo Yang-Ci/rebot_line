@@ -68,22 +68,22 @@ UI 版本已通过 ESP32-S3 Plus 编译与主机回归。用户确认驱动 24 V
 PC 串口测试先通过 `HELLO` 识别两块板，再触发一次「S3 请求 → PC → C3 `STATUS` → PC → S3 显示」。测试脚本可在任意目录执行。传入两个串口路径时顺序不限。`--listen 30` 会继续等待屏幕上的 USR1 按键，按下后执行同样的查询。
 
 ```bash
-python3 /home/seeed/reBot_line/tools/check_panel_axis_usb.py --listen 30
+python3 "$(git rev-parse --show-toplevel)/tools/check_panel_axis_usb.py" --listen 30
 ```
 
 2026-11-19 已编译并烧录 `PANEL_S3`，写入校验通过。PC 用两个串口顺序分别运行往返测试，均正确识别两块板。C3 回报 `LOCKED`、零生成脉冲和原始电平 `L:1 R:1 H:1`，S3 确认提交显示帧。
 
 ## 构建
 
-本机已使用 Arduino-ESP32 3.3.12、Seeed_GFX2 v1.0.0。
+本机已使用 Arduino-ESP32 3.3.12、Seeed_GFX2 v1.0.0。命令假设 `arduino-cli` 和 Arduino 库目录在 `$HOME` 下（`~/.local/bin/arduino-cli`、`~/Arduino/libraries`），装机位置不同时按实际路径替换。
 开发板选择 XIAO_ESP32S3_Plus；USBMode=hwcdc、CDCOnBoot=default、PSRAM=opi。
 
 以下命令在本型号目录内执行：
 
 ```bash
-python3 tools/fix_seeed_gfx_case.py /home/seeed/Arduino/libraries/Seeed_GFX2
+python3 tools/fix_seeed_gfx_case.py "$HOME/Arduino/libraries/Seeed_GFX2"
 
-/home/seeed/.local/bin/arduino-cli compile \
+arduino-cli compile \
   --fqbn esp32:esp32:XIAO_ESP32S3_Plus \
   --board-options USBMode=hwcdc,CDCOnBoot=default,PSRAM=opi \
   --build-path .build/xiao_pulse_trial \
@@ -93,7 +93,7 @@ python3 tools/fix_seeed_gfx_case.py /home/seeed/Arduino/libraries/Seeed_GFX2
 上传前关闭驱动器 24 V 电源，并核对实际 USB 端口：
 
 ```bash
-/home/seeed/.local/bin/arduino-cli upload \
+arduino-cli upload \
   --fqbn esp32:esp32:XIAO_ESP32S3_Plus \
   --board-options USBMode=hwcdc,CDCOnBoot=default,PSRAM=opi \
   --port /dev/ttyACM0 --input-dir .build/xiao_pulse_trial \
@@ -122,5 +122,4 @@ python3 -m venv .build/preview-env
 .build/preview-env/bin/python tools/render_dashboard_preview.py
 ```
 
-原项目备份位置：
-`/home/seeed/文档/ChatGPT/rebot production line/firmware`。
+原项目备份位置（外部记录，不在本仓库内）：现场机 `/home/seeed/文档/ChatGPT/rebot production line/firmware`。

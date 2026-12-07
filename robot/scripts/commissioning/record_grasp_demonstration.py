@@ -61,7 +61,10 @@ if args.leader_port or args.leader_events:
     limits['gripper']=tuple(lc['follower_gripper_limits_rad'])
     if set(limits)!=set(names):parser.error('leader acquisition requires the configured six-axis RS arm plus gripper')
     reader=(lp.parent/lc['reader']).resolve()
-    command=[lc['python'],str(reader),'--port',args.leader_port or 'not_opened','--fps',str(lc['fps']),'--seconds',str(args.max_seconds)]
+    # The profile names the 3.12 interpreter per machine; a relative value resolves against the repo root.
+    interpreter=os.path.expandvars(os.path.expanduser(str(lc['python'])))
+    if not os.path.isabs(interpreter):interpreter=str(ROOT/interpreter)
+    command=[interpreter,str(reader),'--port',args.leader_port or 'not_opened','--fps',str(lc['fps']),'--seconds',str(args.max_seconds)]
     if args.leader_calibration:command+=['--calibration-file',str(args.leader_calibration.resolve())]
     leader=LeaderCapture(command,OUT,limits,max_age_s=float(lc['max_age_s']),input_events=args.leader_events)
 stop=threading.Event();lock=threading.Lock()

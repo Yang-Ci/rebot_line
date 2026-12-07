@@ -1,20 +1,20 @@
 # reBot Line 本地 LeRobot 迁移
 
-来源为用户已适配的 `/home/seeed/rebot_lerobot/lerobot`，提交 `d490e472a5d1a207cfe0255caaaf74b6d66e4656`。本机原始迁移复制 1389 个受 Git 管理的文件，`REBOT_LINE_IMPORT.json` 保存这一快照的逐文件 SHA-256。发布版包含运行源码、测试代码、文档、许可证和依赖定义。需要运行依赖 Git LFS 测试数据的上游测试时，从同一版本的 [LeRobot 上游仓库](https://github.com/Seeed-Projects/lerobot) 获取原始测试数据。
+来源为用户已适配的现场机目录 `/home/seeed/rebot_lerobot/lerobot`（外部来源，不在本仓库内），提交 `d490e472a5d1a207cfe0255caaaf74b6d66e4656`。本机原始迁移复制 1389 个受 Git 管理的文件，`REBOT_LINE_IMPORT.json` 保存这一快照的逐文件 SHA-256。发布版包含运行源码、测试代码、文档、许可证和依赖定义。需要运行依赖 Git LFS 测试数据的上游测试时，从同一版本的 [LeRobot 上游仓库](https://github.com/Seeed-Projects/lerobot) 获取原始测试数据。
 
 新增文件仅在`rebot_line/`以及本迁移说明/清单；不改原leader/follower驱动。复用已适配的rebot_102_leader、rebot_b601_follower（DM/RS）及原始teleoperate/record程序。完整LeRobot使用Python>=3.12，本项目机器人核心保持Python3.10。
 
 ## 本机运行
 
-沿用 `/home/seeed/miniforge3/envs/lerobot/bin/python`，通过本地PYTHONPATH优先加载迁入源码，不修改原环境的editable安装：
+3.12 解释器按机器区分：本机 `sdk/lerobot/.venv/bin/python`（相对仓库根），现场机 `/home/seeed/miniforge3/envs/lerobot/bin/python`。通过本地PYTHONPATH优先加载迁入源码，不修改原环境的editable安装；命令在仓库根目录执行：
 
 ```bash
-PYTHONPATH=/home/seeed/reBot_line/sdk/lerobot:/home/seeed/reBot_line/sdk/lerobot/src   /home/seeed/miniforge3/envs/lerobot/bin/python -m rebot_line.teleoperate --help
+PYTHONPATH="sdk/lerobot:sdk/lerobot/src" sdk/lerobot/.venv/bin/python -m rebot_line.teleoperate --help
 
-/home/seeed/miniforge3/envs/lerobot/bin/python   /home/seeed/reBot_line/sdk/lerobot/rebot_line/leader_reader.py --describe
+sdk/lerobot/.venv/bin/python sdk/lerobot/rebot_line/leader_reader.py --describe
 ```
 
-两条命令均不打开设备。已有运行环境含motorbridge-smart-servo 0.0.4、MotorBridge 0.6.0；本迁移沿用，不升级/降级已工作的依赖。另一台机器需按pyproject建立独立3.12环境，并核对实际电机库版本兼容性。
+两条命令均不打开设备。已有运行环境含motorbridge-smart-servo 0.0.4、MotorBridge 0.6.0；本迁移沿用，不升级/降级已工作的依赖。没有现成 3.12 环境的机器按 pyproject 建立独立环境（放到 `sdk/lerobot/.venv`），并核对实际电机库版本兼容性。
 
 ## 新增采集桥接
 

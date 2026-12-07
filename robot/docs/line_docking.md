@@ -88,7 +88,8 @@ line_docking.py calibrate --frame <已保存帧> --marker-id <ID> \
 站点和作业区核对后，从仓库根目录运行联动入口。`<本轮顶图目录>` 来自当前 `observe --live`，含已核验的盒子检测。加 `--empty-survey pick` 或 `--empty-survey place` 时只运行对应的空载停靠，保存前后画面供核对。
 
 ```bash
-PYTHONPATH=sdk/reBotArm_control_py:/home/seeed/wrc/src YOLO_OFFLINE=true \
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" YOLO_OFFLINE=true \
   robot/.venv/bin/python robot/scripts/line_pick_and_place.py --live \
   --station <桥接使用的站点配置> --bridge-directory <活动桥接目录> \
   --top-calibration <已验收顶部标定> --box-reference <本轮顶图目录> \

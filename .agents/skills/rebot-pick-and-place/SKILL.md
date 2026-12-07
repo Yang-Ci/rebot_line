@@ -11,9 +11,9 @@ description: 在 reBot Line 真机上执行腕部视觉抓取并放盒，适用�
 
 ## 范围与入口
 
-在 `/home/seeed/reBot_line` 工作。先读 [机器人软件入口](../../../robot/README.md)，核对 [生效配置](../../../robot/configs/skills/wrist_pick_and_place.yaml)。需要判断功能是否已验收时，读 [开发规划与验收状态](../../../.scratch/robot-skills/spec.md) 的当前说明；历史记录用于诊断和回放。
+在仓库根目录工作，路径写法见仓库 [`AGENTS.md`](../../../AGENTS.md)。先读 [机器人软件入口](../../../robot/README.md)，核对 [生效配置](../../../robot/configs/skills/wrist_pick_and_place.yaml)。需要判断功能是否已验收时，读 [开发规划与验收状态](../../../.scratch/robot-skills/spec.md) 的当前说明；历史记录用于诊断和回放。
 
-正式运行入口为 `robot/scripts/ready_session.py --live --pick-place`；实现位于 `robot/src/rebot_line_robot/skills/wrist_pick_and_place/`。SDK 使用本仓库的 `sdk/reBotArm_control_py`，运动保护使用 `/home/seeed/wrc`。
+正式运行入口为 `robot/scripts/ready_session.py --live --pick-place`；实现位于 `robot/src/rebot_line_robot/skills/wrist_pick_and_place/`。SDK 使用本仓库的 `sdk/reBotArm_control_py`，运动保护使用 WRC（`$HOME/wrc`，本机 `/home/robot/wrc`，现场机 `/home/seeed/wrc`；位置不同时用 `WRC_ROOT` 覆盖）。
 
 当前柔性夹爪香蕉放开口盒时，先读[统一柔性任务入口](../../../robot/docs/soft_wrist_task.md)，使用 `robot/configs/tasks/soft_banana_inside_box.yaml` 绑定的模型/相机/工作区/抓法；正式会话通过 `--task-profile` 接入，单项配置无需再拼接。预检以 `effective_config`、实际选中深入量和接触参考为准，核对其中的待测状态。查看器切换只代表显示；历史20 mm接触参考仍是估计，支架重装后需核对装配。纯配置整理或回放使用 `scripts/wrist_task.py`，不启动真机；本段不扩大用户的动作授权。其他物体与盒顶任务沿用各自入口。
 
@@ -41,33 +41,36 @@ description: 在 reBot Line 真机上执行腕部视觉抓取并放盒，适用�
 只读停放复核命令：
 
 ```bash
-cd /home/seeed/reBot_line
-PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+cd "$(git rev-parse --show-toplevel)"
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
   robot/.venv/bin/python -m rebot_line_robot.commissioning.reconcile_parked_arm \
   --arm-profile robot/configs/arm_rs.yaml
 ```
 
-真机抓放由用户的执行指令启动。用当次观测及设备反馈核对驱动、目标、落点、作业区和停机条件。沿用本次已有授权，正常流程由 Codex 判断。设备故障或需要现场物理处置时报告具体情况。
+真机抓放由用户的执行指令启动。用当次观测及设备反馈核对驱动、目标、落点、作业区和停机条件。沿用本次已有授权，正常流程由执行本次任务的 Agent 判断。设备故障或需要现场物理处置时报告具体情况。
 
 ## 2. 启动正式会话并录制
 
 为每次尝试创建独立记录父目录；`--record-dir` 指向尚不存在的子目录。保存生效配置、会话输出及错误日志；保留控制进程，持续监控状态。
 
 ```bash
-mkdir -p /home/seeed/reBot_line/work
-run_dir="$(mktemp -d /home/seeed/reBot_line/work/pick-place.XXXXXX)"
+cd "$(git rev-parse --show-toplevel)"
+WRC_ROOT="${WRC_ROOT:-$HOME/wrc}"
+mkdir -p work
+run_dir="$(mktemp -d work/pick-place.XXXXXX)"
 cp robot/configs/skills/wrist_pick_and_place.yaml "$run_dir/skill-config.yaml"
-YOLO_OFFLINE=true PYTHONPATH=/home/seeed/reBot_line/sdk/reBotArm_control_py:/home/seeed/wrc/src \
+YOLO_OFFLINE=true PYTHONPATH="robot/src:sdk/reBotArm_control_py:$WRC_ROOT/src" \
   robot/.venv/bin/python robot/scripts/ready_session.py --live --pick-place --execute-once \
   --target 'yellow banana' \
-  --arm-config robot/configs/arm_rs.yaml --wrc-config /home/seeed/wrc/configs/demo.yaml \
+  --arm-config robot/configs/arm_rs.yaml --wrc-config "$WRC_ROOT/configs/demo.yaml" \
   --lift-config robot/configs/skills/wrist_pick_and_place.yaml \
   --camera-profile robot/configs/cameras/d405.yaml \
   --record-dir "$run_dir/capture" \
   > "$run_dir/session.jsonl" 2> "$run_dir/session.stderr"
 ```
 
-将示例中的 `--target` 替换为本次目标的精确标签。通过工具的持续进程会话运行。要求启动前回零时加 `--home-first`；有回零联锁时先确认现场停机恢复和空爪，再加 `--recover-interrupted-home`。回零确认后继续保持六轴通电并自动接续准备位，日志用 `home_first_completed` 标记衔接。控制命令使用本次会话的 socket。已停止或故障的回零会话需要按现场恢复分支处理。
+将示例中的 `--target` 替换为本次目标的精确标签。用能持续运行的后台会话执行（Codex 用持续进程会话，DSH 用后台任务），不要在前台一直挂着等整段抓放结束。要求启动前回零时加 `--home-first`；有回零联锁时先确认现场停机恢复和空爪，再加 `--recover-interrupted-home`。回零确认后继续保持六轴通电并自动接续准备位，日志用 `home_first_completed` 标记衔接。控制命令使用本次会话的 socket。已停止或故障的回零会话需要按现场恢复分支处理。
 
 需要独立核对七驱动 Reset 时，在本次动作开始前按 README 的 `rs_contact_trace --include-gripper` 启动被动 CAN 记录，覆盖释放和退出阶段。它只旁听，可与控制会话并行。相机、推理和磁盘记录保持在 CAN 控制进程之外。
 
